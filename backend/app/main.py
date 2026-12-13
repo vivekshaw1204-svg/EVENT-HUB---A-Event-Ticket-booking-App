@@ -1,3 +1,7 @@
+import os
+import hmac
+from fastapi import Request
+
 from fastapi.middleware.cors import CORSMiddleware
 import sqlite3
 from datetime import datetime
@@ -67,7 +71,41 @@ def home():
         "message": "Event Ticket Booking API is running"
     }
 
+@app.post("/api/admin/initialize")
+def initialize_admin(request: Request):
+    expected_key = os.getenv("ADMIN_SETUP_KEY")
+    provided_key = request.headers.get("x-admin-setup-key", "")
 
+    if not expected_key or not hmac.compare_digest(
+        provided_key, expected_key
+    ):
+        raise HTTPException(status_code=403, detail="Invalid setup key")
+
+    connection = get_connection()
+
+    try:
+        existing = connection.execute(
+            "SELECT id FROM users WHERE email = ?",
+            ("admin@gmail.com",)
+        ).fetchone()
+
+        if existing:
+            connection.execute(
+                "UPDATE users SET name = ?, password_hash = ?, role = ? WHERE email = ?",
+                ("admin", hash_password("admin123"), "admin", "admin@gmail.com")
+            )
+        else:
+            connection.execute(
+                "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+                ("admin", "admin@gmail.com", hash_password("admin123"), "admin")
+            )
+
+        connection.commit()
+        return {"message": "Admin account initialized successfully"}
+
+    finally:
+        connection.close()
+        
 @app.post("/api/auth/register", status_code=201)
 def register(data: RegisterRequest):
     email = data.email.strip().lower()
