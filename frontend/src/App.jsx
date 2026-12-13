@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API = "http://127.0.0.1:8000";
+const API = "https://event-hub-a-event-ticket-booking-app.onrender.com";
 
 function formatEventDate(value) {
     if (!value) return "Date to be announced";
